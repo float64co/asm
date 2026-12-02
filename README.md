@@ -6,7 +6,7 @@ targeting Linux. Most of them use raw syscalls and no libc.
 | Program | What it is | Size |
 |---|---|---|
 | `hello.asm` | Hello, World | 232 B |
-| `mandel.asm` | Interactive Mandelbrot explorer in the terminal | 2.8 KB |
+| `mandel.asm` | Mandelbrot explorer in the terminal with endless auto-zoom | 4.7 KB |
 | `ray.asm` | Multithreaded raytracer that writes a PPM and a PNG | 3.9 KB |
 | `gl.asm` | OpenGL demo: lit cubes, coloured lights, mouse interaction | 25 KB |
 
@@ -82,14 +82,30 @@ square-ish pixels in 256 colours. The maths is scalar SSE2 doubles.
 |---|---|
 | `w a s d` / arrows | Pan |
 | `+` / `-` | Zoom in / out |
+| `space` | Pause / resume auto-zoom |
 | `i` / `k` | More / fewer iterations |
-| `r` | Reset |
+| `r` | Reset (and restart the auto-zoom) |
 | `q` / Ctrl-C | Quit |
 
-Zooming re-centres on the boundary of the set. Each pixel is scored by how
-sharply the iteration counts change around it, and the view moves to a
-high-scoring pixel near the middle of the screen. Zoom is capped at level 85,
-where double precision runs out.
+It starts in auto-zoom mode. Each frame it re-centres on the boundary of the
+set and zooms in a little (three frames per zoom level, about 30 ms apart plus
+render time), so the camera keeps flying along the edge. Any key interrupts it
+for a moment, and `space` pauses it. When it reaches zoom level 2000 (about
+10^250 times magnification) it starts over from the full view.
+
+Re-centring scores each pixel by how sharply the iteration counts change around
+it, and the view moves to a high-scoring pixel near the middle of the screen.
+
+**Deep zoom.** Plain doubles run out around zoom 85, so the view centre is a
+1280-bit fixed-point number (21 64-bit limbs, hand-written add/sub/mul). Each
+frame iterates one reference orbit from the centre at full precision and stores
+it as doubles; every pixel is then iterated as a small double-precision offset
+from that orbit (`dz' = dz * (2 Z + dz) + dc`, perturbation theory). When the
+full value gets smaller than the offset, or the reference orbit runs out, the
+pixel rebases onto the start of the orbit, which avoids the usual glitches.
+Offsets stay normal doubles down to about 1e-300, and the maths runs with
+flush-to-zero so underflow stays cheap. Iterations grow with depth (10 per
+zoom level), so frames get slower as you go deeper.
 
 ## Notes
 
